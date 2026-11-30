@@ -5,6 +5,7 @@ from . import dataclasses
 from . import utils
 from . import shapes3d
 from .info import vprint
+from .utils import half, quarter
 
 
 class Ground(bt.Node):
@@ -133,7 +134,6 @@ class RigidBody(Ground):
         # List with internal link instances.
         # It's only used for GAS filters and IPs,
         # and for a rigid body it remains empty.
-        # Is it necessary to declare it in the Body class?
         self.link_internal = []
 
         # Velocity symbolic variables
@@ -170,7 +170,7 @@ class RigidBody(Ground):
         self.grav_Ep: se.Basic = self.mass * utils.g * self.ver
         """Gravitational potential energy"""
 
-        self.Ek: se.Basic = se.Rational(1, 2) * (
+        self.Ek: se.Basic = half * (
             self.mass * self.v.dot(self.v) + self.omega.T.dot(self.moi * self.omega)
         )
         """Kinetic energy"""
@@ -312,8 +312,8 @@ class Spring:
 
     def update(self):
         """
-        Call the methods ``calculate_stretched_length()`` and ``calculate_geometry()``
-        in this order.
+        Call the methods ``calculate_stretched_length()``
+        and ``calculate_geometry()``, in this order.
         """
         # `calculate.stretched_length` is only useful in this class for
         # guessing equilibrium values. In derived class ``Wire`` it is overriden.
@@ -379,7 +379,7 @@ class Spring:
             # In the code below, np.sum( self.length ) is the sum of the wire segments without load.
             # It still works even when self.length is a float or a tuple.
             add = add + (self.norm_diff[index] - np.sum(self.length)) ** 2
-        total = se.Rational(1, 2) * self.k_axial * add
+        total = half * self.k_axial * add
         self.Ep_dict["axial"]["energy"] = total
         return total
 
@@ -416,7 +416,7 @@ class Spring:
             
             add = add + angles_diff.dot(n) ** 2
             
-        total = se.Rational(1, 2) * self.k_torsion * add
+        total = half * self.k_torsion * add
         
         self.Ep_dict["torsion"]["energy"] = total
         
@@ -487,7 +487,7 @@ class Wire(Spring):
 
         # Elementwise operations using numpy arrays
         # Segment's cross section areas
-        self.AA = se.pi * self.dd**2 * se.Rational(1, 4)
+        self.AA = se.pi * self.dd**2 * quarter
 
         # Segment's 2nd moments of area
         self.JJ = se.pi * self.dd**4 * se.Rational(1, 64)
@@ -566,169 +566,64 @@ class Wire(Spring):
 # ------------ Flexible bodies ----------------#
 
 
-class InternalSprings:
 
-    def __init__(self):
+# ---------------------------------------------------
 
-        # Create the spring instances
-        ########## Why is the loss angle set to 1e-4 here?
-        spring_data = dataclasses.SpringData(
-            number=1, k_axial=None, length=utils.con(0), loss_angle=utils.con(1e-4)
-        )
-        
-        self.springs = [Spring(data=spring_data) for _ in range(self.num)]
-
-        # Rotation matrix
-        rot = utils.rotB2S(self)
-
-        # Connect the springs and add them to the list link.internal
-        for idx, link in enumerate(self.springs):
-
-            # Position of spring in global coordinates,
-            # deepcopy does not work on symengine matrices.
-            spr_r_copy = se.Matrix(self.spr_r[idx].tolist())
-
-            link.r_upper = [spr_r_copy]
-
-            # self.dir_p is in local coordinates.
-            link.r_lower = [spr_r_copy + rot * self.dir_p[idx]]
-
-            self.link_internal.append(link)
-
-        # Cross product with the body's angular velocity.
-        # This matrix is already in RigidBody, adapt so
-        # it's not written again here!
-        omegax = se.Matrix(
-            [
-                [utils.con(0), -self.omega[2], self.omega[1]],
-                [self.omega[2], utils.con(0), -self.omega[0]],
-                [-self.omega[1], self.omega[0], utils.con(0)],
-            ]
-        )
-
-        # Velocity of the point masses that represent
-        # the masses of the massive springs
-        half = se.Rational(1, 2)
-        self.ratio = ratio = utils.con(1 / 2)
-
-        self.v1 = [
-            self.v + omegax * rot * half * vec_p + rot * half * vec_vp
-            for vec_p, vec_vp in zip(self.dir_p, self.dir_vp)
-        ]
-
-        self.v2 = [
-            self.v - omegax * rot * ratio * vec_p - rot * ratio * vec_vp
-            for vec_p, vec_vp in zip(self.dir_p, self.dir_vp)
-        ]
-
-    def update(self):
-
-        # For a GASFilter num=1, for an IP num=3, for a PreIsolator num=4.
-        M = self.spring_load / self.num
-        ratio = self.ratio  # Cannot be zero
-
-        for link, f0, beta, v1, v2 in zip(
-            self.springs, self.f0, self.beta, self.v1, self.v2
-        ):
-            m1 = utils.con(0.1)
-
-            # in terms of ( M , beta , m1 , ratio ) # Check whether m2 > 0!!!!!!!!!!!!!!!!
-            m2 = (-4 * M * beta - beta * m1 + m1) / (
-                4 * ratio * (beta * ratio + ratio + 1)
-            )
-
-            self.Ek = (
-                self.Ek
-                + se.Rational(1, 2) * m1 * v1.dot(v1)
-                + se.Rational(1, 2) * m2 * v2.dot(v2)
-            )
-
-            # link.k_axial = ( 2 * se.pi * f0 )**2 * ( M + m1/4 + m2*ratio**2 ) # in terms of ( f0 , M , m1 , m2 , ratio )
-            # in terms of ( f0 , M , m1 , m2 , ratio )
-            link.k_axial = (2 * se.pi * f0) ** 2 * (
-                M + m1 * se.Rational(1, 4) + m2 * ratio**2
-            )
-            
-            vprint(
-                f"{self.name}: beta, m1, m2 = {beta.evalf()} , {m1.evalf()} , {m2.evalf()}",
-                level=1,
-            )
-            
-            link.update()
-            
-            # This makes the length of the spring zero
-            link.length = link.l_stretch
-
-            # print( link.length.n(10) )
-
-
-class GASFilter(RigidBody, InternalSprings):
+class GASFilter(RigidBody):
 
     def __init__(self, name, data, **kwargs):
 
         RigidBody.__init__(self, name, data, **kwargs)
 
-        # self.f0 and self.beta must be in a list, even
-        # if they have only one element.
-        # It's a requirement for class InternalSprings
-        d1 = data.resonance_frequency
+        self.f0 = data.resonance_frequency        
+        self.beta = data.saturation
 
-        # if d1 not a list or tuple take the value and put it in a list,
-        # otherwise keep it as a list or tuple.
-        self.f0 = [d1] if type(d1) not in (list, tuple) else d1
-        d2 = data.saturation
-        self.beta = [d2] if type(d2) not in (list, tuple) else d2
-
-        # The body the internal springs holds, i.e., the load of the GAS filter.
-        # To be updated ``suspension.connect``, used to calculate the spring
-        # load in method `update()` below.
+        # The body the spring holds, i.e., the load of the GAS filter.
+        # To be updated in ``suspension.connect()`` in the general workflow.
+        # It's used to calculate the spring load in method `update()` below.
+        # Cannot be determined inquiring the child because a BF has two children.  
         self.spring_body = None
 
-        # Scalar displacement quantifying the spring
-        # deformation in local coordinates
-        self.q = se.symbols("q" + self.name, real=True)
+        # Spring position vector in global coordinates.
+        self.name_for_spring = self.find_name_atta_spring()
+        self.spring_r = self.attachment_points_r[self.name_for_spring]
 
-        # Velocity, used in Ek when the spring has mass
-        self.vq = se.symbols("vq" + self.name, real=True)
+        # Create spring instance
+        spring_data = dataclasses.SpringData(
+            number=1,
+            k_axial=None,
+            length=utils.con(0),
+            loss_angle=self.beta 
+        )
+        self.spring = Spring(data=spring_data)
 
-        # Unit vector along which the motion is constrained,
+        # Unit vector along which the spring motion is constrained,
         # in local coordinates
-        self.direction = se.Matrix([0, 0, 1])
+        direction = se.Matrix([0, 0, 1])
 
-        # Add parameter self.q to the list of body coordinates,
-        # the spring and the counterweight always have mass.
-        self.body_coords.append(self.q)
+        # Add the spring to the list of internal links of body 
+        self.link_internal.append(self.spring)
 
-        # if self.beta[0] == utils.con( 0 ): # A GAS filter has only one spring
-        #     print( f"{self.name}: massless spring with float coordinate q{self.name}, " , end="")
-        #     self.float_coords.append( self.q ) # Parameter added to the list of float coordinates
-        # else:
-        #     print( f"{self.name}: spring with mass, " , end="")
-        #     self.body_coords.append( self.q ) # Parameter added to the list of body coordinates
+        # Create ``MassWithCounterMass`` instance
+        self.mass_with_cmass = MassWithCountermass(self, self.spring, direction)
 
-        self.name_for_spring = self.attach_point_center_down()
+    def update(self):
 
-        # For the attachment points of the spring, used in InternalSprings.__init__( self )
+        # Update per the parent class RigidBody, which updates the external link.
+        RigidBody.update(self)
 
-        self.num = 1  # Only one spring
+        # Defined with self because it's used in ``mass_with_cmass.update()``
+        # This load is likely already calculated for the link in one of the children bodies.
+        # Check so it's not calculated twice! ######################################
+        self.spring_load = self.spring_body.mass + self.spring_body.load
 
-        # List with the position vector of the spring, in global coordinates.
-        self.spr_r = self.attachment_points_r[self.name_for_spring]
+        self.spring.tension = self.spring_load * utils.g 
 
-        # List with direction vectors of the springs, in local coordinates.
-        self.dir_p = [self.direction * self.q]
+        # Update the internal spring
+        self.mass_with_cmass.update()
 
-        # List with velocity vectors of the springs, in local coordinates.
-        self.dir_vp = [self.direction * self.vq]
-
-        # Initialize internal springs
-        InternalSprings.__init__(self)
-
-        # Update the lower attachment point with the modifications from InternalSprings
-        # self.springs only has one element in the GAS filter
-        self.attachment_points_r[self.name_for_spring] = self.springs[0].r_lower
-
-    def attach_point_center_down(self):
+    def find_name_atta_spring(self):
+        
         # In class `GASFilter` return the one which is physically below.
 
         # From the two atachment points at the center
@@ -748,25 +643,139 @@ class GASFilter(RigidBody, InternalSprings):
             point_name = name_center[1]
 
         vprint(
-            f"{self.name}: the spring attachment point " f"is called '{ point_name }'.",
-            level=1,
+            f"{self.name}: attachment point for spring: '{ point_name }'.",
+            level=2,
         )
 
         return point_name
 
+# -----------------------------------------------------
+
+class MassWithCountermass:
+    """
+    One instance is associated with one spring instace only.
+    """
+
+    def __init__(self, body, spring, direction):
+
+        # To use in ``update()`` below, because here,
+        # ``body`` and ``spring`` are used directly.
+        self.body = body
+        self.spring = spring
+
+        # ----------------------------------------------------------------------
+        # Body coordinates that describe the motion of the mass and countermass
+        # ----------------------------------------------------------------------
+
+        # Scalar displacement quantifying the spring
+        # deformation in local coordinates
+        self.q = se.symbols("q" + body.name, real=True)
+
+        # Velocity, used in Ek when the spring has mass
+        self.vq = se.symbols("vq" + body.name, real=True)
+
+        # Add parameter self.q to the list of body coordinates
+        # because the spring and the countermass always have mass.
+        body.body_coords.append(self.q)
+
+        # Spring direction vector in local coordinates.
+        dir_p = direction * self.q
+
+        # Spring velocity vector in local coordinates.
+        dir_vp = direction * self.vq
+
+        # -------------------------------------------------
+        # Connect the spring using coordinate q implicitly
+        # -------------------------------------------------
+
+        # A local copy is created, but I'm not sure it's necessary.
+        spring_r = se.Matrix(body.spring_r)
+        
+        # Spring's upper attachment point in global coordinates
+        spring.r_upper = [spring_r]
+
+        # Rotation matrix
+        rot = utils.rotB2S(body)
+        
+        # Spring's lower attachment point in global coordinates.
+        # Variable dir_p is in local coordinates and
+        # its magnitude equals to the displacement q. 
+        spring.r_lower = [spring_r + rot * dir_p]
+
+        # --------------------------------------------------------------------
+        # Update the position of the down-stream attachment point of the body
+        # --------------------------------------------------------------------
+        body.attachment_points_r[body.name_for_spring] = spring.r_lower
+
+        # -------------------------------------------------------------
+        # Velocities of the point masses of the spring and countermass
+        # -------------------------------------------------------------
+
+        # Cross product with the body's angular velocity.
+        # This matrix is already in RigidBody, adapt so
+        # it's not written again here!
+        omegax = se.Matrix(
+            [
+                [utils.con(0), -body.omega[2], body.omega[1]],
+                [body.omega[2], utils.con(0), -body.omega[0]],
+                [-body.omega[1], body.omega[0], utils.con(0)],
+            ]
+        )
+
+        # ration can be changed to other value with se.Rational(a,b)
+        self.ratio = ratio = half 
+
+        # Spring
+        self.v1 = body.v + omegax * rot * half * dir_p + rot * half * dir_vp
+
+        # Countermass
+        self.v2 = body.v - omegax * rot * ratio * dir_p - rot * ratio * dir_vp
+
+
+
     def update(self):
 
-        # Update per the parent class RigidBody, which updates the external link.
-        RigidBody.update(self)
+        body = self.body
+        spring = self.spring
+    
 
-        # This is in the child class because tension=0 must be set for an IP but not for the GAS Filter.
-        # However, tension=0 might work for both if the stretched length of the springs is set to a
-        # constant value independent of the tension, as this calss is implemented from the begining.
-        self.spring_load = self.spring_body.mass + self.spring_body.load
-        for link in self.springs:
-            # For an IP this tension must be set to zero
-            link.tension = self.spring_load * utils.g / self.num
+        M = body.spring_load
+        ratio = self.ratio  # Cannot be zero
 
-        InternalSprings.update(self)
+        f0 = body.f0
+        beta = body.beta
+        v1 = self.v1
+        v2 = self.v2
+        
+        m1 = utils.con(0.1)
 
-        # print( self.link.Ep_dict['torsion'] ) ######################################################
+       # Check whether m2 > 0!!!!!!!!!!!!!!!!
+        m2 = (
+            (-4 * M * beta - beta * m1 + m1) /
+            ( 4 * ratio * (beta * ratio + ratio + 1))
+        )
+
+        body.Ek = (
+           body.Ek +
+           half * m1 * v1.dot(v1) +
+           half * m2 * v2.dot(v2)
+        )
+
+        spring.k_axial = (2 * se.pi * f0) ** 2 * (
+            M + m1 * quarter + m2 * ratio**2
+        )
+            
+        vprint(
+            f"{body.name}:\n"
+            f"    beta = {beta.evalf()}\n"
+            f"    m_spring = {round(float(m1),3)}\n"
+            f"    m_countermass = {round(float(m2),3)}",
+            level=2,
+        )
+        
+        spring.update()
+        
+        # This makes the length of the spring zero
+        spring.length = spring.l_stretch
+        
+# --------------------------------------------------------

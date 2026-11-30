@@ -86,8 +86,8 @@ def show_anime( sus , mode_num = 1 ):
     scene = vp.canvas()
     # scene.waitfor('paint')
     # scene.background = vp.vec( 0 , 0 , 0 ) # Completely black background
-    # scene.background = vp.vec(17/255,17/255,17/255) # Background color in Jupyterlab output cell
-    scene.background = vp.vec(13/255,17/255,23/255) # Background color in Jupyterlab output cell
+    # scene.background = vp.vec(17/255,17/255,17/255) # Background color in Jupyterlab dark theme
+    scene.background = vp.vec(13/255,17/255,23/255) # Background color in GitHub dark theme
     scene.autoscale = False
     sc = 0.95 ; scene.width = sc*480 ; scene.height = sc*640
     scene.center = vp.vec( 0 , 0 , ver_center )
@@ -121,13 +121,19 @@ def show_anime( sus , mode_num = 1 ):
         scene.range = range_default
 
     def front_view():
-        scene.camera.pos = vp.vec( 0.4 , 0 , ver_center) # Position camera
+
+        # Position camera
+        scene.camera.pos = vp.vec( 0.4 , 0 , ver_center) 
+        
         scene.up = vp.vec(0,0,1)
         scene.camera.axis = - scene.camera.pos + vp.vec( 0 , 0 , ver_center )
         scene.range = range_default
         
     def side_view():
-        scene.camera.pos = vp.vec( 0, 0.4, ver_center ) # Position camera
+        
+        # Position camera
+        scene.camera.pos = vp.vec( 0, 0.4, ver_center ) 
+        
         scene.up = vp.vec(0,0,1)
         scene.camera.axis = - scene.camera.pos + vp.vec( 0 , 0 , ver_center )
         scene.range = range_default
@@ -172,15 +178,26 @@ def show_anime( sus , mode_num = 1 ):
     # Draw bodies and links when they are wires.
     cyl_dict = defaultdict(dict)
     for idxi , body in enumerate( sus.body_list[1:] ) :
-        [ posi , axisi , upi ] = body.orien_lambda( *An , k , omega , t ) ############################################ Without * for Sympy
-        body.shape_instance = body.shape( cm_pos = posi , axis = axisi , up = upi ) # Create and draw 3D bodies
-
-        # print( body.shape_instance.shape.size ) # Dimensions of the box surrounding the object
         
-        [ posiw , axisiw ] = body.orienw_lambda( *An , k , omega , t ) ################################################################# Without * for Sympy
+        # Without * for Sympy
+        [ posi , axisi , upi ] = body.orien_lambda( *An , k , omega , t ) 
+        
+        # Create and draw 3D bodies
+        body.shape_instance = body.shape( cm_pos = posi , axis = axisi , up = upi )
+
+        # # Dimensions of the box surrounding the object
+        # print( body.shape_instance.shape.size )
+        
+        # Without * for Sympy
+        [ posiw , axisiw ] = body.orienw_lambda( *An , k , omega , t )
+        
         for idxj , ( pos , axis ) in enumerate( zip( posiw , axisiw ) ):
-            params_dict = body.link.shape_parameters() # Retrieve additional shape parameters
-            cyl_dict[idxi][idxj] = body.link.shape( pos=pos , axis=axis , **params_dict) # Create and draw links
+            
+            # Retrieve additional shape parameters
+            params_dict = body.link.shape_parameters()
+            
+            # Create and draw links
+            cyl_dict[idxi][idxj] = body.link.shape( pos=pos , axis=axis , **params_dict)
             
     #------ Animate -------#
             
@@ -190,12 +207,20 @@ def show_anime( sus , mode_num = 1 ):
         if not state['break']:
             if state['running']: 
                 for idxi , body in enumerate( sus.body_list[1:] ) :
-                    [ pos , axis , up ] = body.orien_lambda( *An , k , omega , t ) ############################# Without * for Sympy
-                    body.shape_instance.update_pos( pos , axis , up ) # Update 3D bodies
                     
-                    [ posw , axisw ] = body.orienw_lambda( *An , k , omega , t ) ################################################## Without * for Sympy
+                    # Without * for Sympy
+                    [ pos , axis , up ] = body.orien_lambda( *An , k , omega , t )
+                    
+                    # Update 3D bodies
+                    body.shape_instance.update_pos( pos , axis , up )
+                    
+                    # Without * for Sympy
+                    [ posw , axisw ] = body.orienw_lambda( *An , k , omega , t )
+                    
                     for idxj , ( pos , axis ) in enumerate( zip( posw , axisw ) ):
-                        cyl_dict[idxi][idxj].update_pos( pos , axis ) # Update links
+                        
+                        # Update links
+                        cyl_dict[idxi][idxj].update_pos( pos , axis )
                     
                 t = t + dt
         else: break

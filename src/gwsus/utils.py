@@ -7,6 +7,8 @@ import numpy as np
 import sympy as sp
 from sympy import mathematica_code as mcode
 
+half = se.Rational(1, 2)
+quarter = se.Rational(1, 4)
 
 def con( *args ):
     """
@@ -96,7 +98,7 @@ def triangle( pcd , ver , direction = '+L' ):
 
 g = con( 9.80665 ) # gravity acceleration in m/s**2
 
-half = con(1/2)
+# half = con(1/2)
 
 def matrix_3x3( list_matrix: list[ list[ float ] ] ):
     '''

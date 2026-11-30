@@ -45,13 +45,15 @@ class BasicLinkShape:
 
 
 class CubeShape(BasicBodyShape):
-    def __init__(self, pos, axis, up, **kwargs):
+    def __init__(self, cm_pos, axis, up, **kwargs):
+        self.geo_pos_local = np.array([0, 0, 0])
+        geo_pos = cm_pos + self.geo_pos_local
         side = 30e-3
         color = vp.vec(*to_rgb(colors[0]))
         self.shape = vp.compound(
             [
                 vp.box(
-                    pos=vp.vec(*pos),
+                    pos=vp.vec(*geo_pos),
                     axis=vp.vec(*axis),
                     up=vp.vec(*up),
                     length=side,
@@ -63,7 +65,7 @@ class CubeShape(BasicBodyShape):
             ],
             visible=False,
         )
-        self.update_pos(pos, axis, up)
+        self.update_pos(cm_pos, axis, up)
         self.shape.visible = True
 
 

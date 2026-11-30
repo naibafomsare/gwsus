@@ -168,7 +168,8 @@ class Suspension:
 
         # For GAS filters we need to know which body is hanging from its spring,
         # because it may have more than one child, e.g. as in the Bottom Filter.
-        if type(body_upper) == components.GASFilter:
+        # if type(body_upper) == components.GASFilter:
+        if type(body_upper) in (components.GASFilter,):
             if name_point_upper == body_upper.name_for_spring:
                 body_upper.spring_body = body_lower
 
@@ -413,9 +414,10 @@ class Suspension:
             l = upper_attachment_point_p - body.link.vlength - lower_attachment_point_p
             self.equi_coords_guess_dict[body.ver] = l
 
-            # The extension of the GAS filter springs are zero in equilibrium
+
+            # The extension of the GAS filter springs are zero in equilibrium ##############################
             if type(body) in (components.GASFilter,):
-                self.equi_coords_guess_dict[body.q] = utils.con(0)
+                self.equi_coords_guess_dict[body.mass_with_cmass.q] = utils.con(0)
 
         # ------- Check whether the guessed values are good ------- #
 

@@ -5,13 +5,13 @@ Suspensions
 
 .. warning::
 
-    Documentation under construction   
+    Documentation under construction
     This section is incomplete and subject to change.
 
 Using the data class instances declared previously, this tutorial
 first illustrates how to declare the objects representing the rigid bodies
 and how to assemble them into a suspension. Next, it describes how to calculate
-the frequencies and shapes of resonance modes and how to generate interactive 
+the frequencies and shapes of resonance modes and how to generate interactive
 3D animations of such modes.
 """
 
@@ -21,7 +21,7 @@ the frequencies and shapes of resonance modes and how to generate interactive
 # The first libraries in the list are Gwsus and the data classes defined
 # in the previous tutorial. The other two are for printing information
 # on the suspension and to generates an interactive 3D animation of the
-# resonance modes: 
+# resonance modes:
 import gwsus as sus
 import example_01_SR2_data as data
 from gwsus import info
@@ -33,12 +33,12 @@ info.VERBOSITY_LEVEL = 1
 
 # %%
 # Different values are for obtaining different amounts of information
-# during the calculation. With level ``0`` only the essential is given. 
-# With value ``1``, a larger but still moderate amount is printed. 
+# during the calculation. With level ``0`` only the essential is given.
+# With value ``1``, a larger but still moderate amount is printed.
 # And with level ``2``, the methods produce even a larger amount of information
 # for the purposes of troubleshooting. This constant is declared with default
-# value of ``1`` in the library ``info``. When another value is required 
-# it must be set after loading such a library. 
+# value of ``1`` in the library ``info``. When another value is required
+# it must be set after loading such a library.
 
 # %%
 # Suspension instance
@@ -53,25 +53,25 @@ SR2 = sus.Suspension("SR2")
 # their respective names and data classes created in the previous tutorial. Notice that
 # different constructors are used for the ground, GAS filters and rigid
 # bodies without internal springs.
-GND = sus.Ground( 'GND', data.GND )
+GND = sus.Ground("GND", data.GND)
 
-F1  = sus.GASFilter( 'F1', data.F1 )
-BF  = sus.GASFilter( 'BF', data.BF )
+F1 = sus.GASFilter("F1", data.F1)
+BF = sus.GASFilter("BF", data.BF)
 
-IM  = sus.RigidBody( 'IM', data.IM )
-IRM = sus.RigidBody( 'IRM', data.IRM )
-MIR = sus.RigidBody( 'MIR', data.MIR )
-RM  = sus.RigidBody( 'RM', data.RM )
+IM = sus.RigidBody("IM", data.IM)
+IRM = sus.RigidBody("IRM", data.IRM)
+MIR = sus.RigidBody("MIR", data.MIR)
+RM = sus.RigidBody("RM", data.RM)
 
 # %%
-# The GAS filter initialization method prints the name of the attachment point
-# at the end of the filter's internal spring. 
+# With a higher verbosity level, the GAS filter initialization method
+# prints the names of the attachment points at the ends of the filters' internal spring.
 
 # %%
 # Wire instances
 # --------------
 # A similar procedure is carried out for the wires, with the only
-# difference of not requring names: 
+# difference of not requring names:
 wire_MIR = sus.Wire(data.wire_MIR)
 wire_RM = sus.Wire(data.wire_RM)
 wire_IM = sus.Wire(data.wire_IM)
@@ -87,18 +87,18 @@ wire_F1 = sus.Wire(data.wire_F1)
 # Suspension assembly
 # -------------------
 # Then comes the assembly procedure, which establishes connections between the bodies with the wires
-# by invoking the :meth:`connect` method:  
-SR2.connect(GND, 'for_F1', F1, 'for_GND', wire_F1)
-SR2.connect(F1, 'for_BF', BF, 'for_F1', wire_BF)
-SR2.connect(BF, 'for_IM', IM, 'for_BF', wire_IM)
-SR2.connect(BF, 'for_IRM', IRM, 'for_BF', wire_IRM)
-SR2.connect(IM, 'for_MIR', MIR, 'for_IM', wire_MIR)
-SR2.connect(IM, 'for_RM', RM, 'for_IM', wire_RM)
+# by invoking the :meth:`connect` method:
+SR2.connect(GND, "for_F1", F1, "for_GND", wire_F1)
+SR2.connect(F1, "for_BF", BF, "for_F1", wire_BF)
+SR2.connect(BF, "for_IM", IM, "for_BF", wire_IM)
+SR2.connect(BF, "for_IRM", IRM, "for_BF", wire_IRM)
+SR2.connect(IM, "for_MIR", MIR, "for_IM", wire_MIR)
+SR2.connect(IM, "for_RM", RM, "for_IM", wire_RM)
 
 # %%
 # The first two arguments are, in this order, the upper body and the name
 # of its attachment point to use. The following two arguments
-# are the corresponding elements in the lower body, and the fourth argument is the 
+# are the corresponding elements in the lower body, and the fourth argument is the
 # wire to use. The connection tree with the root at the ground can be shown with:
 GND.show()
 
@@ -108,29 +108,29 @@ SR2.update()
 
 # %%
 # This process calculates the body and wire loads, the wire stiffnesses, etc.
-# For the GAS filters, it prints the spring and counterweight masses required 
-# to achive the transfer function saturation values given by the user. 
-# 
+# For the GAS filters, with a higher verbosity level it prints the spring and
+# counterweight masses required
+# to achive the transfer function saturation values given by the user.
+#
 
 # %%
 # Assembly information
 # --------------------
 # The outcome of the update can be displayed in two tables. The loads are shown with:
-info.show_info(SR2, 'load')
+info.show_info(SR2, "load")
 
 # %%
 # And information about the links can be printed with:
-info.show_info(SR2, 'links')
-
+info.show_info(SR2, "links")
 
 
 # %%
 # Equilibrium positions
 # ---------------------
 # The suspension is now ready for the calculation of the equilibrium positions. In KAGRA-like
-# suspensions, all the wires are vertical in equilibrium. This conditions makes the 
+# suspensions, all the wires are vertical in equilibrium. This conditions makes the
 # estimation of the equilibrium positions possible without having to solve equations.
-# The following method uses rational numbers to calculate symbolically the stretching lengths of 
+# The following method uses rational numbers to calculate symbolically the stretching lengths of
 # wires and springs, to estimate the equilibrium positions of bodies, and then to check whether
 # they satisfy the vector equation :math:`\nabla E_p=0`:
 
@@ -159,7 +159,6 @@ SR2.estimate_equilibrium_positions()
 # easily fixed. Such a method is under review and will be described in a tutotial when ready.
 
 
-
 # %%
 # The values of the equlibrium positions can be printed with:
 info.print_equilibrium_positions(SR2)
@@ -179,8 +178,8 @@ SR2.calculate_mass_matrix()
 # %%
 # Next, for the purposes of the later calculating the eigenvectors,
 # it is suitable to calculate the stiffness matrix without
-# structural damping by setting ``with_damping = False``: 
-SR2.calculate_stiffness_matrix(with_damping = False)
+# structural damping by setting ``with_damping = False``:
+SR2.calculate_stiffness_matrix(with_damping=False)
 
 
 # %%
@@ -197,8 +196,8 @@ SR2.calculate_eigenvectors()
 
 
 # %%
-# Then, the eigenvalues can be printed in table form: 
-info.print_eigenfreq(SR2, n_tables = 4)
+# Then, the eigenvalues can be printed in table form:
+info.print_eigenfreq(SR2, n_tables=4)
 
 # %%
 # Particular eigenvectors can also be shown:

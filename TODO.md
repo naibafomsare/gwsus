@@ -1,10 +1,7 @@
 # To-do list
 
-- [ ] Overhaul the implementation of the `GASFilter` class:      
-    - Move the mass of the spring and magic wand equations
-      from class `InternalSpring` to class `Spring`.
-    - Eliminate `InternalSpring`.
-    - Invoke `Spring` rather than `InternalSpring`.
+- [ ] Tidy up various pieces of code.
+- [ ] Add missing docstrings.
 - [ ] Implement inverted pendulums.
 - [ ] Implement the wire bending potential.
 - [ ] Validate results by comparison with independent calculations (e.g. Pendulum Toolkit, SUMCOM) and
