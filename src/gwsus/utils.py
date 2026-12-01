@@ -3,7 +3,7 @@ import mpmath as mpm # in pendulum_toolkit()
 from fractions import Fraction as frac
 import numpy as np
 # from types import SimpleNamespace
-# from sympy import sympify # for commented function show_matrices()
+from sympy import sympify # for show_matrices()
 import sympy as sp
 from sympy import mathematica_code as mcode
 
@@ -34,7 +34,7 @@ def rectangle( l , t , ver ):
     '''
     Generate a list of position vectors laid out in the vertices
     of a rectangle, whose sides are aligned with the longitudinal
-    and transverse directions. In other words, the plane is parallel 
+    and transverse directions, i.e., the rectangle plane is parallel 
     to the longitudinal-transverse plane. The rectangle is centered
     at the center of mass when seen from above, and displaced from
     it vertically when seen from the side.
@@ -98,7 +98,7 @@ def triangle( pcd , ver , direction = '+L' ):
 
 g = con( 9.80665 ) # gravity acceleration in m/s**2
 
-# half = con(1/2)
+
 
 def matrix_3x3( list_matrix: list[ list[ float ] ] ):
     '''
@@ -138,6 +138,25 @@ def matrix_3x3_diagonal( ele1 , ele2 , ele3 ):
     '''
     return se.diag( *con( ele1 , ele2 , ele3 ) )
 
+
+def cross(a, b):
+    """
+    Calculate the cross product of two three-dimensional symbolic vectors.
+    
+    Parameters
+    ----------
+    a : `symengine.DenseMatrix, shape (3, 1)`
+        First vector
+
+    b : `symengine.DenseMatrix, shape (3, 1)`
+        Second vector
+    """
+    return se.Matrix([
+        a[1]*b[2] - a[2]*b[1],
+        a[2]*b[0] - a[0]*b[2],
+        a[0]*b[1] - a[1]*b[0]
+    ])
+
 # func_list = [ sp.cancel , sp.factor , sp.simplify ]
 # def simplify( term , subs_dict ):
 #     simp = term
@@ -148,9 +167,32 @@ def matrix_3x3_diagonal( ele1 , ele2 , ele3 ):
 #             return simp_num            # Returns the value
 #     return simp_num # When out of options, return nan. 
 
-def cancel_nan(symbol, expr, subs_dict):
+def cancel_nan(expr, symbol, subs_dict):
     '''
-    This is text
+    Symplify and evaluate an expression with respect to a symbol such that numerical 
+    substitution does not yield ``nan``.
+    
+    This situation arises and can be fixed in potential-energy
+    terms depending on the elongation of springs whose lengths 
+    in equilibrium are zero. Specifically, when evaluating the gradient
+    in the equilibrium positions and the stiffness matrix for GAS filters and
+    inverted pendulums.
+
+    Parameters
+    ----------
+    expr : symengine.Basic
+        Expression to simplify.
+        
+    symbol : symengine.Symbol
+        The symbol expression **expr** is simplified with respect to.
+
+    subs_dict : dict[symengine.Symbol, symengine.Rational]
+        A mapping of symbolic coordinates to numerical position values.
+
+    Returns
+    -------
+    symengine.Rational or symengine.Zero or symengine.NaN
+        The evaluated expression after simplification.
     '''
     # Creates a copy of the original dict so it's not modified
     filter_dict = subs_dict.copy()
@@ -178,13 +220,13 @@ def se2mpm( number , prec ):
     number_mpc = mpm.mpc( str(number.real), str(number.imag) ) 
     return mpm.chop( number_mpc )
 
-'''
-Passive rotation matrices: transform body to space coordinates (B2S).
-'''
+# ---------------------------------------------------------------------
+# Passive rotation matrices
+# ---------------------------------------------------------------------
 
 def rot_roll_S2B( alpha ):
     """ 
-    Returns a passive rotation matrix for **roll**, i.e, for a rotation around the **longitudinal axis.**
+    Returns a passive rotation matrix for **roll**, i.e., around the **longitudinal axis.**
 
     Parameter
     ---------
@@ -199,7 +241,7 @@ def rot_roll_S2B( alpha ):
 
 def rot_pitch_S2B( beta ):
     """ 
-    Returns a passive rotation matrix for **pitch**, i.e, for a rotation around the **transverse axis.**
+    Returns a passive rotation matrix for **pitch**, i.e., around the **transverse axis.**
 
     Parameter
     ---------
@@ -210,7 +252,7 @@ def rot_pitch_S2B( beta ):
 
 def rot_yaw_S2B( gamma ):
     """ 
-    Returns a passive rotation matrix for **yaw**, i.e, for a rotation around the vertical axis.
+    Returns a passive rotation matrix for **yaw**, i.e., around the vertical axis.
 
     Parameter
     ---------
@@ -249,13 +291,13 @@ def rotB2S( body ):
     '''
     return rotS2B( body ).T
 
-# def show_matrices():
-    # roll , pitch , yaw  = se.symbols('roll pitch yaw')
-    # display( sympify( rotlS2B( roll ) ) )
-    # display( sympify( rottS2B( pitch ) ) )
-    # display( sympify( rotvS2B( yaw ) ) )
+def show_matrices():
+    roll , pitch , yaw  = se.symbols('roll pitch yaw')
+    display( sympify( rot_roll_S2B( roll ) ) )
+    display( sympify( rot_pitch_S2B( pitch ) ) )
+    display( sympify( rot_yaw_S2B( yaw ) ) )
     # display( 'rot_B2S = ' , sympify( rotB2S( roll , pitch , yaw ) ) )
-    # display( 'rot_S2B = ' , sympify( rotS2B( roll , pitch , yaw ) ) )
+    display( 'rot_S2B = ' , sympify( rotS2B_byangle( roll , pitch , yaw ) ) )
 
 def kk_series( k ):
     '''

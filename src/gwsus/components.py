@@ -260,7 +260,7 @@ class Spring:
 
         # To be updated by method `calculate_stretched_length` in this class.
         # Total stretched length of wire.
-        self.l_stretch: symengine.lib.symengine_wrapper.Add = utils.con(0)
+        self.l_stretch: symengine.Basic = utils.con(0)
 
         # Vertical length of the link in equilibrium.
         # Used only to guess the vertical equilibrium
@@ -271,7 +271,7 @@ class Spring:
         # the wire is vertical in equilibrium. When it's not
         # vertical an angle is needed, but this hasn't been implemented yet.
         # Default value:
-        self.vlength: symengine.lib.symengine_wrapper.Add = utils.con(0)
+        self.vlength: symengine.Basic = utils.con(0)
         """Vertical length of the link in equilibrium. Used only to guess the vertical
         equilibrium positions of the bodies in method ``supension.guess_equi_coords()``."""
 
@@ -711,25 +711,41 @@ class MassWithCountermass:
         # Velocities of the point masses of the spring and countermass
         # -------------------------------------------------------------
 
-        # Cross product with the body's angular velocity.
-        # This matrix is already in RigidBody, adapt so
-        # it's not written again here!
-        omegax = se.Matrix(
-            [
-                [utils.con(0), -body.omega[2], body.omega[1]],
-                [body.omega[2], utils.con(0), -body.omega[0]],
-                [-body.omega[1], body.omega[0], utils.con(0)],
-            ]
-        )
+        # # Cross product with the body's angular velocity.
+        # # This matrix is already in RigidBody, adapt so
+        # # it's not written again here!
+        # Remove commented code after sanity check
+        # omegax = se.Matrix(
+        #     [
+        #         [utils.con(0), -body.omega[2], body.omega[1]],
+        #         [body.omega[2], utils.con(0), -body.omega[0]],
+        #         [-body.omega[1], body.omega[0], utils.con(0)],
+        #     ]
+        # )
 
-        # ration can be changed to other value with se.Rational(a,b)
+
+        # parameter ratio can be changed to other value with se.Rational(a,b)
         self.ratio = ratio = half 
+        
+        expr = utils.cross(body.omega, rot * dir_p) + rot * dir_vp
 
         # Spring
-        self.v1 = body.v + omegax * rot * half * dir_p + rot * half * dir_vp
+        # Remove commented version after sanity check
+        # self.v1 = (
+        #     body.v
+        #     + omegax * rot * half * dir_p
+        #     + rot * half * dir_vp
+        # )
+        self.v1 = body.v + half * expr
 
         # Countermass
-        self.v2 = body.v - omegax * rot * ratio * dir_p - rot * ratio * dir_vp
+        # Remove commented version after sanity check
+        # self.v2 = (
+        #     body.v
+        #     - omegax * rot * ratio * dir_p
+        #     - rot * ratio * dir_vp
+        # )
+        self.v2 = body.v - ratio * expr
 
 
 

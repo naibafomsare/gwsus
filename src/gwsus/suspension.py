@@ -468,14 +468,15 @@ class Suspension:
             # Gradiant element
             term = se.diff(Ep, symbol)
 
-            # Substitute numerical values and convert to Sympyto use with cancel()
+            # Substitute numerical values and convert to Sympy
+            # to check if there is Nan
             term_num = sp.sympify(term.subs(subs_dict))
             vprint(f"Grad value: {term_num.n(20)}", level=2)
 
             # If Nan is found, simplify the expression to eliminate
             # the offending occurences of the symbol
             if term_num.has(sp.nan):
-                term_num = utils.cancel_nan(symbol, term, subs_dict)
+                term_num = utils.cancel_nan(term, symbol, subs_dict)
                 vprint(f"Grad value: {term_num.n(20)}", level=2)
 
             grad_num.append(term_num)
@@ -710,7 +711,7 @@ class Suspension:
                            f"Value: {sp.simplify(der2)}",
                            level=2)
                     
-                    der2 = utils.cancel_nan(symj, der2_sym, subs_dict)
+                    der2 = utils.cancel_nan(der2_sym, symj, subs_dict)
                     
                     vprint(self.indent * 2 +
                            f"Value: {sp.simplify(der2)}",
